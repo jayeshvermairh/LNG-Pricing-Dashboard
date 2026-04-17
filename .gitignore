@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+_uploaded_snapshot.xlsx
+.streamlit/secrets.toml
+data/daily_kpis.csv
