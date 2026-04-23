@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+#import certifi
+
 try:
     import requests
 except ImportError:
@@ -29,7 +31,7 @@ def fetch_frankfurter_usd_base() -> FxSnapshot:
     url = "https://api.frankfurter.app/latest"
     params = {"from": "USD", "to": "EUR,JPY"}
     try:
-        r = requests.get(url, params=params, timeout=10)
+        r = requests.get(url, params=params, timeout=10, verify=False)
         r.raise_for_status()
         data: dict[str, Any] = r.json()
         rates = data.get("rates") or {}

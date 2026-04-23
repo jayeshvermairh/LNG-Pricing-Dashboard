@@ -39,6 +39,25 @@ from snapshot_history import (
     record_snapshot,
 )
 
+#New Part
+def generate_ai_summary(kpis, prior, fx) -> str:
+    jkm_today = kpis.get("front_JKM ($/MMBtu)")
+    jkm_prior = prior.get("front_JKM ($/MMBtu)") if prior else None
+    brent = kpis.get("front_Brent ($/bbl)")
+    ttf = kpis.get("front_TTF ($/MMBtu)")
+    nbp = kpis.get("front_NBP ($/MMBtu)")
+
+    return f'''
+JKM today: {jkm_today}
+Prior JKM: {jkm_prior}
+TTF: {ttf}
+NBP: {nbp}
+Brent: {brent}
+EUR/USD: {fx.eur_usd}
+USD/JPY: {fx.usd_jpy}
+'''
+###
+
 ROOT = Path(__file__).resolve().parent
 _STRETCH = {"width": "stretch"}
 
@@ -46,8 +65,8 @@ _STRETCH = {"width": "stretch"}
 def default_snapshots_folder(root: Path) -> str:
     """Folder of `LNG_Pricing_Sheet_YYYY-MM-DD.xlsx` files.
 
-    Set ``LNG_SNAPSHOTS_FOLDER`` (environment variable or ``.streamlit/secrets.toml``), or use
-    the synced SharePoint/OneDrive path in the sidebar. Falls back to repo ``snapshots/``.
+    Set ``LNG_SNAPSHOTS_FOLDER`` (environment variable or ``.streamlit/secrets.toml``), or point
+    it at your synced SharePoint/OneDrive folder on disk. Falls back to repo ``snapshots/``.
     The app reads files from disk, not https URLs.
     """
     env = os.environ.get("LNG_SNAPSHOTS_FOLDER", "").strip()
@@ -138,6 +157,30 @@ st.markdown(
         font-size: 0.85em;
     }
     div[data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+    /* Sync KPI history — sole ``st.button`` (sidebar); hover needs a visible gradient vs flat default. */
+    section[data-testid="stSidebar"] div[data-testid="stButton"] button {
+        background-color: #21262d !important;
+        background-image: none !important;
+        border: 1px solid #30363d !important;
+        color: #e6edf3 !important;
+        transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.15s ease;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stButton"] button:hover,
+    section[data-testid="stSidebar"] div[data-testid="stButton"] button:focus-visible {
+        color: #f0f6fc !important;
+        border-color: #58a6ff !important;
+        background-color: #161b22 !important;
+        background-image: linear-gradient(
+            125deg,
+            rgba(31, 111, 235, 0.42) 0%,
+            rgba(35, 134, 54, 0.35) 42%,
+            rgba(137, 87, 229, 0.4) 100%
+        ) !important;
+        box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.2), 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+    section[data-testid="stSidebar"] div[data-testid="stButton"] button:active {
+        box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.15), 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
 </style>
 """,
     unsafe_allow_html=True,
@@ -156,8 +199,7 @@ with st.sidebar:
     _snap_folder_key = "lng_snapshots_folder_v3"
     if _snap_folder_key not in st.session_state:
         st.session_state[_snap_folder_key] = default_snapshots_folder(ROOT)
-    folder_str = st.text_input("Folder", key=_snap_folder_key)
-    folder = Path(folder_str).expanduser()
+    folder = Path(st.session_state[_snap_folder_key]).expanduser()
 
     snaps = discover_snapshots(folder)
     if not snaps:
@@ -184,7 +226,7 @@ with st.sidebar:
 
     c_sync, c_spacer = st.columns([1, 2])
     with c_sync:
-        if st.button("Sync KPI history", use_container_width=True):
+        if st.button("Sync KPI history", use_container_width=True, key="sync_kpi_history"):
             res = sync_kpi_history_from_folder(folder)
             if res["errors"]:
                 st.warning(f"Synced with errors on {len(res['errors'])} file(s).")
@@ -256,7 +298,7 @@ if prior:
 else:
     dod_caption = (
         "No prior snapshot **in this folder** for day-on-day — add an earlier dated file "
-        "to the Folder, or sync more days so <code>data/daily_kpis.csv</code> has a prior row."
+        "to the snapshots folder, or sync more days so <code>data/daily_kpis.csv</code> has a prior row."
     )
 
 hero_left, hero_right = st.columns([1.25, 1], gap="medium")
@@ -310,6 +352,15 @@ with tab_overview:
         )
     if fx.as_of:
         st.caption(f"FX API date: `{fx.as_of}`")
+
+    # ================= AI SECTION START =================
+    st.markdown("##### AI Insight")
+
+    if st.button("Explain today's move"):
+        with st.spinner("Analyzing market..."):
+            summary = generate_ai_summary(kpis, prior, fx)
+            st.write(summary)
+# ================= AI SECTION END =================
 
     with st.expander("Why this view helps (trading & stakeholders)", expanded=False):
         c1, c2, c3 = st.columns(3)

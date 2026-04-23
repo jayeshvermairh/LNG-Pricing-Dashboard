@@ -21,6 +21,32 @@ _DASH_AXIS = dict(
     tickfont=dict(color="#9ca3af"),
 )
 
+# Plotly x-axis range buttons for KPI history (window ends at the latest as-of in the series).
+_KPI_HISTORY_RANGESELECTOR = dict(
+    bgcolor="#21262d",
+    activecolor="#1f6feb",
+    bordercolor="#30363d",
+    borderwidth=1,
+    font=dict(color="#e6edf3", size=11),
+    buttons=[
+        dict(count=1, label="1D", step="day", stepmode="backward"),
+        # Plotly has no ``week`` step; seven days back from the latest point matches a 1W window.
+        dict(count=7, label="1W", step="day", stepmode="backward"),
+        dict(count=1, label="1M", step="month", stepmode="backward"),
+        dict(count=6, label="6M", step="month", stepmode="backward"),
+        dict(count=12, label="1Y", step="month", stepmode="backward"),
+        dict(label="All", step="all"),
+    ],
+)
+
+
+def _apply_kpi_history_range_controls(fig: go.Figure) -> go.Figure:
+    fig.update_xaxes(
+        rangeselector=_KPI_HISTORY_RANGESELECTOR,
+        rangeslider=dict(visible=False),
+    )
+    return fig
+
 
 def _apply_dashboard_theme(fig: go.Figure) -> go.Figure:
     fig.update_layout(
@@ -440,11 +466,12 @@ def fig_front_jkm_history(chart_df: pd.DataFrame) -> go.Figure:
         yaxis_title="$/MMBtu",
         hovermode="x unified",
         height=260,
-        margin=dict(l=50, r=30, t=55, b=50),
+        margin=dict(l=50, r=30, t=55, b=95),
         template="plotly_dark",
         showlegend=False,
     )
-    return _apply_dashboard_theme(fig)
+    fig = _apply_dashboard_theme(fig)
+    return _apply_kpi_history_range_controls(fig)
 
 
 def fig_kpi_history(chart_df: pd.DataFrame, value_col: str, *, series_name: str, title: str) -> go.Figure:
@@ -473,11 +500,12 @@ def fig_kpi_history(chart_df: pd.DataFrame, value_col: str, *, series_name: str,
         yaxis_title=value_col,
         hovermode="x unified",
         height=260,
-        margin=dict(l=50, r=30, t=55, b=50),
+        margin=dict(l=50, r=30, t=55, b=95),
         template="plotly_dark",
         showlegend=False,
     )
-    return _apply_dashboard_theme(fig)
+    fig = _apply_dashboard_theme(fig)
+    return _apply_kpi_history_range_controls(fig)
 
 
 def fmt_kpi(v: float | None, nd: int = 3) -> str:
